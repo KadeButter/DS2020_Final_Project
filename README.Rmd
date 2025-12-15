@@ -1,0 +1,174 @@
+---
+title: "Analyzing Player Performance for the 2024–2025 NBA Season"
+author: "Kade Butterwegge"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+```
+
+## Introduction ##
+
+The NBA is a league where player and team performance are constantly looked at using a wide variety of statistics. With analytics growing in basketball, as well as all major sports, being able to understand how different statistical categories relate to scoring and performance has become extremely important.
+
+The goal of this project is to explore player performance during the 2024–2025 NBA season using data from Basketball-Reference.com. This analysis has a focus on finding what statistics are most related to scoring, and if there are major differences in performance across different positions.
+
+The beginning of the report describes the dataset as well as the variables used, followed by exploratory analysis and some visualizations. The main section highlights important findings, while looking for patterns or potential limitations. The report concludes with a summary and ideas for future research.
+
+## Data Description ## 
+
+The data used in this project comes from Basketball-Reference.com, and contains per-game player statistics for the 2024–2025 NBA season. The dataset was downloaded as a CSV file, and each row represents an individual player’s per-game averages for the season.
+
+The variables used in the analysis include:
+
+- Pos (Player position)
+- Age (Player age)
+- MP (Minutes per game)
+- PTS (Points per game)
+- FG. (Field goal percentage)
+- X3P. (Three-point percentage)
+- FT. (Free throw percentage)
+- eFG. (Effective field goal percentage)
+
+```{r}
+nba_data <- read.csv("2024_2025_NBA.csv")
+
+head(nba_data)
+str(nba_data)
+summary(nba_data)
+```
+
+Comments: The dataset contains around 500 entries and over 30 variables. The data covers a wide range of offensive stats and metrics.
+
+## Data Cleaning ##
+
+To keep the analysis on focus, only relevant variables were selected. Additional per-game and percentage variables were rounded.
+
+```{r}
+cleaned_nba <- nba_data |>
+  select(Player, Team, Pos, Age, G, GS, MP, PTS, TRB, AST, FG., X3P., FT., eFG.) |>
+  mutate(
+    PPG = round(PTS, 1),
+    MPG = round(MP, 1),
+    FG_Pct = round(FG. * 100, 1),
+    ThreeP_Pct = round(X3P. * 100, 1),
+    eFG_Pct = round(eFG. * 100, 1)
+    ) |>
+  select(Player, Team, Pos, Age, G, GS, MPG, PPG, TRB, AST, FG_Pct, ThreeP_Pct, FT., eFG_Pct)
+
+head(cleaned_nba)
+```
+
+Comments: The cleaned dataset allows for easy comparisons across players and positions.
+
+## Exploratory Summaries ##
+
+```{r}
+cleaned_nba |>
+  select(PPG, Age, MPG, FG_Pct, ThreeP_Pct, eFG_Pct) |>
+  summary()
+
+cleaned_nba |>
+  count(Pos) |>
+  arrange(desc(n))
+```
+
+Comments: Most players average under 10 points per game, this shows that scoring is only concentrated among a small percentage of high-usage players. Shooting guards are the most common position, while small forwards appear least often.
+
+## Visuals ##
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = PPG)) +
+  geom_histogram(bins = 20) +
+  labs(x = "Points Per Game", y = "# of Players", title = "Distribution of Points Per Game")
+```
+
+Comments: The distribution of points per game is skewed to the right, with the tail representing elite scorers.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = Pos, y = PPG)) +
+  geom_boxplot() +
+  labs(x = "Position", y = "Points Per Game", title = "Scoring Distribution by Position")
+```
+
+Comments: Point guards score at a lower median value than most positions, but elite point guards more points per game than any other position. Center's and shooting guards have the lowest scoring medians.
+
+## Main - Curiosity ##
+
+To find out what contributes most to scoring, scatterplots were created comparing points per game with other statistics.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = MPG, y = PPG)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "Minutes Per Game", y = "Points Per Game", title = "Scoring vs Minutes Played")
+```
+
+Comments: There is a strong positive relationship between minutes played and scoring. This is expected since players who are given more minutes have more scoring opportunities.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = eFG_Pct, y = PPG)) +
+  geom_point(alpha = 0.6) +
+  labs(x = "Effective Field Goal Percentage", y = "Points Per Game", title = "Scoring vs Shooting Efficiency")
+```
+
+Comments: There is not much of a correlation between field goal percentage and points per game. While the graph shows most elite scoreres are in between 40 and 60 percent, there is no correlation between shooting efficiently and scoring more. This suggests shot volume and roll are more important statistics.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = Age, y = PPG)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "Player Age", y = "Points Per Game", title = "Scoring vs Age")
+```
+
+Comments: The graph shows that scoring peaks around a player’s prime years, which is around the mid to late 20s. Younger players tend to score less due to having a smaller roles, while scoring declines slightly for older players as well as athleticism and minutes decrease.
+
+
+## Main - Skepticism ##
+
+While minutes played appears strongly related to scoring, players who score more are often given more minutes. To check if efficiency still matters across roles, the data was examined by position. 
+```{r}
+cleaned_nba |>
+  group_by(Pos) |>
+  summarize(
+    Median_PPG = median(PPG, na.rm = TRUE),
+    Median_eFG = median(eFG_Pct, na.rm = TRUE)
+  ) |>
+  arrange(desc(Median_PPG))
+```
+
+Comments: This table shows that there is a correlation between position and scoring, but there is little correlation between scoring averages and efficiency per position. Overlap across positions suggests that player role is very important.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = FG_Pct, y = PPG)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "Field Goal Percentage", y = "Points Per Game", title = "Scoring vs Field Goal Percentage")
+```
+
+Comments: Similar to the effective field goal percentage plot, there is no strong relationship between field goal percentage and scoring. Elite score's score on varying efficiencies, further suggesting that shot volume and role are more important than shooting percentage alone.
+
+```{r}
+cleaned_nba |>
+  ggplot(aes(x = ThreeP_Pct, y = PPG)) +
+  geom_point(alpha = 0.5) +
+  labs(x = "Three-Point Percentage", y = "Points Per Game", title = "Scoring vs Three-Point Percentage")
+```
+
+Comments: This graph is almost identical to the Scoring vs Field Goal Percentage and Scoring vs Shooting Efficiency graph, same findings.
+
+## Conclusion ##
+
+The analysis shows that scoring in the NBA is tied to playing time and role, while shooting efficiency has little to no correlation on scoring. Players that get more minutes and play positions more focused on scoring tend to have higher point averages.
+
+The analysis could be improved in the future by including advanced metrics such as usage rate, player impact estimates, or on/off court data. Also, looking at trends across multiple seasons could show how scoring has evolved over time.
